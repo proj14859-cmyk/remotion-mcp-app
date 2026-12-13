@@ -1,3 +1,4 @@
+import { AUDITION_ROOT, createGeminiAuditionHandler } from "./gemini-auditions.js";
 import { MCPServer } from "mcp-use";
 import { z } from "zod";
 import { observeMcpToolCall, posthog } from "./observability.js";
@@ -186,5 +187,9 @@ export const createVideo = server.tool(
 server.get("/.well-known/openai-apps-challenge", (c) => {
   return c.text("gP0NHv0ywqzsT3-iJ5is_xR6HysaW9Gbls7TeneGl8M");
 });
+
+const geminiAudition = createGeminiAuditionHandler();
+server.post(AUDITION_ROOT + "/probe", (c) => geminiAudition(c.req.raw));
+server.post(AUDITION_ROOT + "/voice/:voice", (c) => geminiAudition(c.req.raw));
 
 export default server;
