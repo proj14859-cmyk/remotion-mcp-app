@@ -1,3 +1,4 @@
+import { VOICEOVER_ROOT, createVoiceoverHandler } from "./gemini-voiceover.js";
 import { AUDITION_ROOT, createGeminiAuditionHandler } from "./gemini-auditions.js";
 import { MCPServer } from "mcp-use";
 import { z } from "zod";
@@ -188,6 +189,8 @@ server.get("/.well-known/openai-apps-challenge", (c) => {
   return c.text("gP0NHv0ywqzsT3-iJ5is_xR6HysaW9Gbls7TeneGl8M");
 });
 
+const voiceover = createVoiceoverHandler();
+server.post(VOICEOVER_ROOT, (c) => voiceover(c.req.raw));
 const geminiAudition = createGeminiAuditionHandler();
 server.post(AUDITION_ROOT + "/probe", (c) => geminiAudition(c.req.raw));
 server.post(AUDITION_ROOT + "/voice/:voice", (c) => geminiAudition(c.req.raw));

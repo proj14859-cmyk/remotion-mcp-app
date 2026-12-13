@@ -53,7 +53,7 @@ function wavHasSound(b: Buffer): boolean {
   return false;
 }
 
-async function synth(fetcher: Fetch, key: string, voice: Voice, sample: string) {
+export async function synth(fetcher: Fetch, key: string, voice: string, sample: string, style = STYLE) {
   let response: Response;
   try {
     response = await fetcher(ENDPOINT, {
@@ -64,7 +64,7 @@ async function synth(fetcher: Fetch, key: string, voice: Voice, sample: string) 
       body: JSON.stringify({
         model: AUDITION_MODEL, store: false, stream: false,
         input: [{ type: "user_input", content: [{
-          type: "text", text: sample, annotations: [{ type: "speech_metadata", style: STYLE }],
+          type: "text", text: sample, annotations: [{ type: "speech_metadata", style }],
         }] }],
         response_format: { type: "audio" },
         generation_config: { speech_config: [{ voice }] },
