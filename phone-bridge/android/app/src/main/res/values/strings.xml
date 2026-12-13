@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Dots Phone Bridge</string>
+    <string name="accessibility_description">Permite capturar la pantalla y ejecutar gestos en Alight Motion o en la pantalla de prueba mientras tú mantienes una sesión activa. Puedes detenerla desde la app o su notificación.</string>
+</resources>

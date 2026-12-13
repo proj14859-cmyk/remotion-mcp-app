@@ -1,0 +1,10 @@
+.gradle/
+android/.gradle/
+android/local.properties
+android/app/build/
+__pycache__/
+*.pyc
+.venv/
+data/
+.env
+*.jks

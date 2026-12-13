@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: dots-phone-bridge
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: BRIDGE_OPERATOR_KEY
+        generateValue: true
+      - key: BRIDGE_DB
+        value: /tmp/bridge-state.sqlite3
+      - key: BRIDGE_PUBLIC_HOST
+        sync: false
