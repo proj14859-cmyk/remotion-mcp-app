@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         setContentView(scroll);
 
         TextView title = new TextView(this);
-        title.setText("Dots Phone Bridge · 0.1");
+        title.setText("Dots Phone Bridge · 0.2");
         title.setTextSize(24);
         content.addView(title);
         TextView info = new TextView(this);
@@ -76,17 +76,21 @@ public class MainActivity extends Activity {
         });
         status = new TextView(this);
         status.setTextIsSelectable(true);
+        status.setId(getResources().getIdentifier("session_status", "id", getPackageName()));
         content.addView(status);
 
         TextView testTitle = new TextView(this);
         testTitle.setText("\nPantalla de prueba\nUna vez iniciada la sesión, prueba capturas, gestos y texto aquí.");
         content.addView(testTitle);
-        addButton(content, "Toques de prueba: 0", v -> {
+        Button testCounter = addButton(content, "Toques de prueba: 0", v -> {
             taps++;
             ((Button) v).setText("Toques de prueba: " + taps);
             v.setBackgroundColor(taps % 2 == 0 ? Color.LTGRAY : Color.CYAN);
         });
+        testCounter.setId(getResources().getIdentifier("test_counter", "id", getPackageName()));
+        testCounter.setAllCaps(false);
         EditText test = new EditText(this);
+        test.setId(getResources().getIdentifier("test_input", "id", getPackageName()));
         test.setHint("Toca aquí para probar escritura remota");
         test.setContentDescription("Campo de prueba editable");
         content.addView(test);
@@ -124,10 +128,15 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 JSONObject response = Net.request(entered, "/v1/pair", null,
-                        new JSONObject().put("code", pairingCode).put("name", android.os.Build.MODEL));
+                        new JSONObject().put("code", pairingCode).put("name", android.os.Build.MODEL)
+                                .put("client_version", "0.2.0")
+                                .put("capabilities", new org.json.JSONArray(
+                                        new String[]{"batch", "selectors", "wait_for", "metrics", "long_poll"})));
                 SessionService.serverUrl = entered;
                 SessionService.deviceToken = response.getString("device_token");
                 SessionService.sessionId = response.getString("session_id");
+                SessionService.authorizedUntil = android.os.SystemClock.elapsedRealtime()
+                        + response.getLong("expires_in") * 1000;
                 SessionService.status = "Vinculado. Pulsa INICIAR cuando quieras permitir el control.";
                 getPreferences(0).edit().putString("server", entered).apply();
                 main.post(() -> code.setText(""));

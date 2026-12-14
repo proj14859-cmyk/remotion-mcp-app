@@ -10,15 +10,21 @@ import java.nio.charset.StandardCharsets;
 
 final class Net {
     static JSONObject request(String base, String path, String token, JSONObject body) throws Exception {
+        return request(base, path, token, body, 10000);
+    }
+
+    static JSONObject request(String base, String path, String token, JSONObject body,
+                              int readTimeout) throws Exception {
         URL url = new URL(base + path);
         if (!"https".equals(url.getProtocol())) throw new Exception("El servidor debe usar HTTPS");
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(6000);
-        connection.setReadTimeout(6000);
+        connection.setReadTimeout(readTimeout);
         connection.setRequestMethod(body == null ? "GET" : "POST");
         connection.setRequestProperty("Accept", "application/json");
         if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
+        boolean consumed = false;
         try {
             if (body != null) {
                 connection.setDoOutput(true);
@@ -41,13 +47,15 @@ final class Net {
                     response = bytes.toString(StandardCharsets.UTF_8.name());
                 }
             }
+            consumed = true;
             JSONObject parsed = response.isEmpty() ? new JSONObject() : new JSONObject(response);
             if (status < 200 || status >= 300) {
                 throw new Exception("HTTP " + status + ": " + parsed.optString("detail", "Error de conexión"));
             }
             return parsed;
         } finally {
-            connection.disconnect();
+            // Closing the fully read stream returns HTTPS connections to Android's pool.
+            if (!consumed) connection.disconnect();
         }
     }
 }

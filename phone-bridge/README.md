@@ -1,4 +1,4 @@
-# Dots Phone Bridge · prototipo 0.1
+# Dots Phone Bridge · prototipo 0.2
 
 App Android y servidor para una sesión visible de control de Alight Motion. Incluye capturas JPEG, lectura básica de elementos, toques, pulsaciones prolongadas, arrastres, sustitución de texto en un campo enfocado y volver atrás.
 
@@ -32,7 +32,7 @@ El archivo render.yaml ofrece un despliegue de prueba con plan gratuito y almace
 
 ## Teléfono
 
-1. Instala Dots-Phone-Bridge-0.1-debug.apk. Es una compilación de prueba para instalación manual.
+1. Instala Dots-Phone-Bridge-0.2-debug.apk. Es una compilación de prueba para instalación manual.
 2. Abre la app, lee el alcance y pulsa Abrir Accesibilidad. Habilita Dots Phone Bridge en los ajustes de Android. Android o MIUI pueden requerir autorizar ajustes restringidos para una app instalada manualmente.
 3. El controlador genera un código temporal con phone_pairing_code o el cliente de consola.
 4. Introduce en la app la URL raíz HTTPS del servidor y el código. Pulsa Vincular y después INICIAR sesión.
@@ -57,6 +57,7 @@ Instalar la APK no añade automáticamente herramientas a dots. Debes configurar
 | phone_sessions | Consultar sesiones |
 | phone_screenshot | Capturar imagen de una app permitida |
 | phone_action | Enviar gesto, texto, árbol o volver |
+| phone_batch | Ejecutar hasta 20 pasos locales comprobados |
 | phone_result | Consultar un intento sin repetirlo |
 
 El agente debe observar antes de actuar, indicar el paquete esperado, enviar una acción y esperar el resultado. Debe reutilizar el identificador de intento ante una respuesta incierta. Si una acción vence, primero debe observar qué pasó. Un gesto completado por Android no certifica que el botón previsto haya respondido.
@@ -104,11 +105,26 @@ GitHub Actions incluye Build Android APK para compilar al subir el proyecto a tu
 
 El puente requiere pruebas físicas en tu teléfono y tu versión de Alight Motion. No contiene recetas automáticas para crear capas, fotogramas clave o exportar animaciones. Esas operaciones se prepararán después de validar capturas, gestos y texto. Los controles dibujados por Alight Motion pueden requerir coordenadas y reconocimiento de imagen.
 
+## Ejecución rápida en 0.2
+
+Un lote ejecuta hasta 20 pasos en el teléfono sin viajes de red por paso. Cada paso admite `before`, `action`, `settle_ms` y `after`. El límite total es de 500 a 20000 ms (12000 por defecto). La captura final es opcional. Un fallo detiene los pasos siguientes y devuelve el índice, la fase, los pasos completados y los tiempos locales.
+
+Los selectores comparan exactamente `resource_id`, `text`, `description`, `class_name`, `editable` y `focused`. Deben identificar un único control visible y habilitado. Los ID pertenecen al paquete esperado. Los gestos y volver atrás dentro de un lote requieren condición previa; la escritura requiere selector. Los controles de Alight Motion sin accesibilidad siguen necesitando gestos comprobados.
+
+`examples/smoke-batch.json` comprueba el contador inicial, lo pulsa y escribe en el campo de prueba. Requiere la pantalla de prueba visible con el contador en cero. Consulta `python3 -m server.client send --help` para enviarlo. La opción `--wait` espera el resultado en la misma petición.
+
+Las rutas POST de órdenes y GET de resultados aceptan `wait_ms` hasta 25000. El teléfono espera órdenes hasta 15000 ms y reutiliza conexiones HTTPS. Ocho pasos se transportan como una orden, una entrega y un envío de resultado.
+
+No repitas automáticamente un lote parcial: consulta el ID original y observa la pantalla. `actions_complete=true` indica que terminaron las acciones aunque pudiera fallar la captura posterior. `execution_ms` y `duration_ms` miden ejecución local y no incluyen toda la latencia del agente.
+
+Los clientes 0.1 conservan las órdenes básicas. El servidor rechaza funciones nuevas hasta que la APK anuncie las capacidades correspondientes. Al reiniciar el servidor hay que vincular de nuevo.
+
+## Instalación de esta compilación
+
+La clave de firma anterior no está disponible en este entorno. Esta APK utiliza una firma nueva: desinstala únicamente Dots Phone Bridge 0.1 antes de instalar 0.2. Se borra la configuración del puente; no es necesario desinstalar Alight Motion. Habilita Accesibilidad y vincula con el mismo servidor y un código nuevo. Para próximas compilaciones conserva privadamente la clave indicada por `BRIDGE_DEBUG_KEYSTORE`.
+
 ## Validación de esta entrega
 
-- APK compilada con JDK 17, Android SDK 35, AAPT2 y D8.
-- Firma APK verificada con apksigner.
-- Diez pruebas automatizadas aprobadas, incluida una captura simulada enviada desde un dispositivo de prueba a través de la API y devuelta como imagen MCP.
-- Comprobados autenticación, código de un solo uso, límite de alcance por paquete, caducidad, entrega única, aislamiento entre sesiones, detención y reinicio del servidor.
-- Las dependencias fijadas del servidor están disponibles para descarga.
-- Pendientes el despliegue público, configuración del conector del agente y prueba física en Alight Motion.
+Se verificaron 19 pruebas del servidor, nueve del ejecutor Java y la firma de la APK. Cubren migración, compatibilidad, entrega única, esperas de red, validación, fallos parciales, caducidad y cancelación. Los tiempos simulados no son mediciones del teléfono. La comparación real requiere instalar 0.2 y repetir una operación equivalente en Alight Motion.
+
+Las pruebas Java usan JDK 17 y org.json 20240303 (solo dependencia de pruebas). Compila BatchRunner.java y tests/java/com/dots/bridge/BatchRunnerTest.java con ese JAR en el classpath y ejecuta com.dots.bridge.BatchRunnerTest. La APK usa org.json incluido en Android.

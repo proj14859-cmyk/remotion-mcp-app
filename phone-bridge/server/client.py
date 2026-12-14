@@ -15,7 +15,7 @@ def request(path, body=None):
         headers["Content-Type"] = "application/json"
         data = json.dumps(body).encode()
     call = urllib.request.Request(base + path, data=data, headers=headers)
-    with urllib.request.urlopen(call, timeout=30) as response:
+    with urllib.request.urlopen(call, timeout=45) as response:
         return json.load(response)
 
 
@@ -30,6 +30,7 @@ def main():
     send.add_argument("action", help='JSON de la acción')
     send.add_argument("--package", default="com.dots.bridge",
                       choices=["com.dots.bridge", "com.alightcreative.motion"])
+    send.add_argument("--wait", action="store_true", help="Espera el resultado en la misma petición")
     result = commands.add_parser("result")
     result.add_argument("command_id")
     args = parser.parse_args()
@@ -40,7 +41,8 @@ def main():
     elif args.command == "result":
         value = request("/v1/operator/commands/" + args.command_id)
     else:
-        value = request("/v1/operator/sessions/" + args.session + "/commands", {
+        suffix = "?wait_ms=25000" if args.wait else ""
+        value = request("/v1/operator/sessions/" + args.session + "/commands" + suffix, {
             "request_id": args.request_id, "expected_package": args.package,
             "action": json.loads(args.action),
         })

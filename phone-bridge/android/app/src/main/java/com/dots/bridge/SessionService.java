@@ -3,6 +3,7 @@ package com.dots.bridge;
 import android.app.*;
 import android.content.Intent;
 import android.os.IBinder;
+import android.os.SystemClock;
 import org.json.JSONObject;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -10,6 +11,7 @@ public class SessionService extends Service {
     static volatile String serverUrl;
     static volatile String deviceToken;
     static volatile String sessionId;
+    static volatile long authorizedUntil;
     static volatile String status = "Sin sesión";
     static final AtomicBoolean active = new AtomicBoolean(false);
     static final AtomicBoolean running = new AtomicBoolean(false);
@@ -65,7 +67,9 @@ public class SessionService extends Service {
             active.set(true);
             status = "Sesión activa";
             while (active.get() && !closing) {
-                JSONObject response = Net.request(url, "/v1/device/next", token, null);
+                long pollStarted = SystemClock.elapsedRealtime();
+                JSONObject response = Net.request(url, "/v1/device/next?wait_ms=15000", token, null, 22000);
+                long pollDuration = SystemClock.elapsedRealtime() - pollStarted;
                 if (!active.get()) break;
                 JSONObject command = response.optJSONObject("command");
                 if (command != null) {
@@ -74,17 +78,38 @@ public class SessionService extends Service {
                     double remaining = command.optDouble("expires_at", 0)
                             - response.optDouble("server_time", Double.MAX_VALUE);
                     JSONObject result;
-                    if (remaining < 3) {
+                    long transport = Math.max(0, pollDuration - response.optLong("waited_ms", 0));
+                    long budget = (long) (remaining * 1000) - transport - 1000;
+                    if (budget < 500) {
                         result = new JSONObject().put("ok", false).put("data", new JSONObject())
                                 .put("error", "Acción vencida o sin tiempo suficiente");
                     } else {
+                        command.put("_budget_ms", budget);
+                        boolean batch = "batch".equals(command.getJSONObject("action").getString("type"));
+                        if (batch) status = "Ejecutando lote…";
                         result = control.execute(command);
+                        if (batch) {
+                            JSONObject data = result.getJSONObject("data");
+                            status = result.optBoolean("ok")
+                                    ? "Sesión activa · último lote: " + data.optInt("completed_steps")
+                                        + " pasos, " + data.optLong("execution_ms") + " ms"
+                                    : "Sesión activa · lote detenido: " + result.optString("error");
+                        }
                     }
                     if (active.get() && !closing) {
-                        Net.request(url, "/v1/device/results/" + command.getString("id"), token, result);
+                        try {
+                            Net.request(url, "/v1/device/results/" + command.getString("id"), token, result);
+                        } catch (java.io.IOException uncertain) {
+                            // Resend only the same result. Never execute the command again.
+                            if (active.get() && !closing) {
+                                Net.request(url, "/v1/device/results/" + command.getString("id"), token, result);
+                            }
+                        }
                     }
                 }
-                Thread.sleep(700);
+                if (SystemClock.elapsedRealtime() >= authorizedUntil) {
+                    throw new Exception("La autorización temporal venció");
+                }
             }
         } catch (Exception error) {
             status = "Sesión detenida: " + error.getMessage() + ". Vincula de nuevo.";

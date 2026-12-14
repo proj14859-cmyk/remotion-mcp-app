@@ -2,24 +2,40 @@
 import asyncio
 import base64
 import os
+from contextlib import asynccontextmanager
 import httpx
 from mcp.server.fastmcp import FastMCP, Image
-from .app import Action, Command, Package, Simple
+from .protocol import Action, Batch, Command, Package, Simple, Step
 
-mcp = FastMCP("Dots Phone Bridge Remote")
+_client = None
+
+
+@asynccontextmanager
+async def lifespan(server):
+    global _client
+    async with httpx.AsyncClient(
+        headers={"Authorization": "Bearer " + os.environ["BRIDGE_OPERATOR_KEY"]},
+        timeout=40, follow_redirects=False,
+    ) as client:
+        _client = client
+        try:
+            yield {}
+        finally:
+            _client = None
+
+
+mcp = FastMCP("Dots Phone Bridge Remote", lifespan=lifespan)
 
 
 async def call(path, body=None):
     url = os.environ["BRIDGE_URL"].rstrip("/")
     if not url.startswith("https://"):
         raise ValueError("BRIDGE_URL debe usar HTTPS")
-    async with httpx.AsyncClient(
-        headers={"Authorization": "Bearer " + os.environ["BRIDGE_OPERATOR_KEY"]},
-        timeout=30, follow_redirects=False,
-    ) as client:
-        response = await client.request("GET" if body is None else "POST", url + path, json=body)
-        response.raise_for_status()
-        return response.json()
+    if _client is None:
+        raise RuntimeError("El cliente MCP no ha iniciado su sesión")
+    response = await _client.request("GET" if body is None else "POST", url + path, json=body)
+    response.raise_for_status()
+    return response.json()
 
 
 @mcp.tool()
@@ -39,13 +55,20 @@ async def phone_action(session_id: str, expected_package: Package,
                        action: Action, request_id: str) -> dict:
     """Envía una acción. Reutiliza request_id para un intento incierto."""
     command = Command(request_id=request_id, expected_package=expected_package, action=action)
-    created = await call("/v1/operator/sessions/" + session_id + "/commands", command.model_dump())
-    for _ in range(80):
-        if created["state"] not in ("pending", "running"):
-            return created
-        await asyncio.sleep(0.25)
-        created = await phone_result(created["id"])
+    created = await call("/v1/operator/sessions/" + session_id + "/commands?wait_ms=25000",
+                         command.model_dump(exclude_none=True))
+    if created["state"] in ("pending", "running"):
+        return await call("/v1/operator/commands/" + created["id"] + "?wait_ms=25000")
     return created
+
+
+@mcp.tool()
+async def phone_batch(session_id: str, expected_package: Package, steps: list[Step],
+                      request_id: str, timeout_ms: int = 12000,
+                      screenshot_after: bool = True) -> dict:
+    """Ejecuta pasos locales con comprobaciones. Consulta el estado antes de repetir un lote parcial."""
+    plan = Batch(type="batch", steps=steps, timeout_ms=timeout_ms, screenshot_after=screenshot_after)
+    return await phone_action(session_id, expected_package, plan, request_id)
 
 
 @mcp.tool()

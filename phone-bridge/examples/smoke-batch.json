@@ -1,0 +1,46 @@
+{
+  "request_id": "smoke-v2-001",
+  "expected_package": "com.dots.bridge",
+  "action": {
+    "type": "batch",
+    "timeout_ms": 10000,
+    "screenshot_after": true,
+    "steps": [
+      {
+        "before": {
+          "selector": {
+            "resource_id": "com.dots.bridge:id/test_counter"
+          },
+          "text_equals": "Toques de prueba: 0"
+        },
+        "action": {
+          "type": "click",
+          "selector": {
+            "resource_id": "com.dots.bridge:id/test_counter"
+          }
+        },
+        "after": {
+          "selector": {
+            "resource_id": "com.dots.bridge:id/test_counter"
+          },
+          "text_equals": "Toques de prueba: 1"
+        }
+      },
+      {
+        "action": {
+          "type": "text",
+          "selector": {
+            "resource_id": "com.dots.bridge:id/test_input"
+          },
+          "text": "Prueba local 0.2"
+        },
+        "after": {
+          "selector": {
+            "resource_id": "com.dots.bridge:id/test_input"
+          },
+          "text_equals": "Prueba local 0.2"
+        }
+      }
+    ]
+  }
+}

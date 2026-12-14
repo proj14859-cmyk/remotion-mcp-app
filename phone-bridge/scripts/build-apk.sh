@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the dependency-free Android app directly with the official SDK tools.
 set -euo pipefail
+umask 077
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 sdk_root="${ANDROID_HOME:?Define ANDROID_HOME}"
 build_tools="$sdk_root/build-tools/35.0.0"
@@ -21,7 +22,7 @@ PY
 "$build_tools/aapt2" compile --dir "$project_root/android/app/src/main/res" -o "$build_root/resources.zip"
 "$build_tools/aapt2" link -o "$build_root/base.apk" -I "$platform" \
     --manifest "$build_root/AndroidManifest.xml" \
-    --min-sdk-version 30 --target-sdk-version 32 --version-code 1 --version-name 0.1.0 \
+    --min-sdk-version 30 --target-sdk-version 32 --version-code 2 --version-name 0.2.0 \
     "$build_root/resources.zip"
 find "$project_root/android/app/src/main/java" -name '*.java' > "$build_root/sources"
 javac --release 17 -encoding UTF-8 -classpath "$platform" -d "$build_root/classes" @"$build_root/sources"
@@ -38,5 +39,5 @@ keytool -genkeypair -noprompt -keystore "$debug_keystore" -storepass android \
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 "$build_tools/apksigner" sign --ks "$debug_keystore" --ks-pass pass:android \
-    --key-pass pass:android --out "$output_dir/Dots-Phone-Bridge-0.1-debug.apk" "$build_root/aligned.apk"
-"$build_tools/apksigner" verify --verbose "$output_dir/Dots-Phone-Bridge-0.1-debug.apk"
+    --key-pass pass:android --out "$output_dir/Dots-Phone-Bridge-0.2-debug.apk" "$build_root/aligned.apk"
+"$build_tools/apksigner" verify --verbose "$output_dir/Dots-Phone-Bridge-0.2-debug.apk"
