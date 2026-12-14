@@ -1,3 +1,4 @@
+import { VOICE_CHOICE_ROOT, createVoiceChoice } from "./voice-choice.js";
 import { FISH_PROBE_ROOT, createFishProbe } from "./fish-probe.js";
 import { VOICEOVER_ROOT, createVoiceoverHandler } from "./gemini-voiceover.js";
 import { AUDITION_ROOT, createGeminiAuditionHandler } from "./gemini-auditions.js";
@@ -190,6 +191,8 @@ server.get("/.well-known/openai-apps-challenge", (c) => {
   return c.text("gP0NHv0ywqzsT3-iJ5is_xR6HysaW9Gbls7TeneGl8M");
 });
 
+const voiceChoice = createVoiceChoice();
+server.post(VOICE_CHOICE_ROOT + "/:choice", (c) => voiceChoice(c.req.raw));
 const fishProbe = createFishProbe();
 server.post(FISH_PROBE_ROOT, (c) => fishProbe(c.req.raw));
 const voiceover = createVoiceoverHandler();
